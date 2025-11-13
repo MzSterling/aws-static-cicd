@@ -1,0 +1,36 @@
+name: Deploy static files to s3 bucket  #Name of my pipeline
+on:           #what shoud be the trigger?
+  push:       #A push should trigger it.
+    branches:
+      - main
+  pull_request:   #A pull request (PR) to main should also trigger it.
+    branches:
+      - main
+permissions:      #Allows pipeline to have access to token that will be generated
+  id-token: write
+  contents: read
+jobs:               #organising our jobs in github action
+  deploy_to_s3:     #first job
+    runs-on: ubuntu-latest  #runner (device) on which we are executing our command. It's called a runner. Github provides this server to run our codes on for us.
+    steps:          #We start putting all the commands together here
+      - name: Checkout repository #github cloning our repo. checking out the code from our repo
+        uses: actions/checkout@v4
+      - name: Install aws cli #we install the cli so it will be used to copy the files to the github ubuntu server
+        uses: unfor19/install-aws-cli-action@v1
+        with:
+          version: 2                        
+          verbose: false                    
+          arch: x86  
+      - name: Configure AWS credentials #config our AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Upload files to S3
+        run: |
+          aws s3 cp . s3://project2.herexcellency.vip/ --recursive      
+      - name: Invalidate CloudFront cache  #this will clear the CF cache and make way for a new cache
+        uses: chetan/invalidate-cloudfront-action@v2
+        env:
+          DISTRIBUTION: E1MMYKOE2HESP9
+          PATHS: "/*"
